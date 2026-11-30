@@ -1,7 +1,7 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ArduinoJson.h>
-#include "BluetoothSerial.h"
+#include <BluetoothSerial.h>
 
 int tentativasConexaoBluetooth = 0;
 
@@ -53,6 +53,42 @@ void imprimirTesteSimples() {
   Serial.println("Texto enviado e papel cortado!");
 }
 
+// POST /imprimir
+// Recebe o cupom pronto (bytes ESC/POS) escrito em hexadecimal, ex: "1B40524553..."
+// e repassa byte a byte para a impressora pelo Bluetooth.
+// O hexadecimal é necessário porque o WebServer corta o texto no primeiro byte 0x00,
+// e os comandos ESC/POS têm vários zeros (ex: desligar negrito = 1B 45 00).
+void imprimir() {
+  // Se a impressora caiu, tenta reconectar uma vez antes de desistir
+  if (!SerialBT.connected()) {
+    SerialBT.connect("SMART PRINTER");
+  }
+
+  if (!SerialBT.connected()) {
+    server.send(503, "application/json", "{\"error\":\"Impressora nao conectada ao ESP32\"}");
+    return;
+  }
+
+  String hex = server.arg("plain");
+
+  if (hex.length() == 0 || hex.length() % 2 != 0) {
+    server.send(400, "application/json", "{\"error\":\"Conteudo invalido: envie os bytes em hexadecimal\"}");
+    return;
+  }
+
+  // Cada 2 caracteres viram 1 byte: "1B" -> 0x1B
+  for (unsigned int i = 0; i < hex.length(); i += 2) {
+    char par[3] = { hex[i], hex[i + 1], '\0' };
+    SerialBT.write((uint8_t) strtol(par, NULL, 16));
+  }
+
+  Serial.print("Cupom impresso: ");
+  Serial.print(hex.length() / 2);
+  Serial.println(" bytes");
+
+  server.send(200, "application/json", "{\"message\":\"Cupom enviado para a impressora\"}");
+}
+
 
 
 void setup() {
@@ -71,6 +107,8 @@ void setup() {
       Serial.println(".");
       delay(1000);
     }
+
+    tentativasConexaoBluetooth++;
   }
 
   if(conectado){
@@ -94,12 +132,11 @@ void setup() {
 
   server.on("/", HTTP_GET, handleNull);
   server.on("/teste/impressora", HTTP_GET, imprimirTesteSimples);
+  server.on("/imprimir", HTTP_POST, imprimir);
 
   server.begin();
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
-
   server.handleClient();
 }
