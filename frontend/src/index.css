@@ -21,3 +21,23 @@ svg {
   display: block;
   max-width: 100%;
 }
+
+/* 4. Cores usadas nas páginas (as mesmas do site dos clientes) */
+:root {
+  --border: #C8C5CA;
+  --accent: #A23E18;
+  --livre: #2e7d32;
+  --ocupada: #A23E18;
+  --reservada: #9e9e9e;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+  background: #fff7ff;
+  color: #303033;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed !important;
+}
